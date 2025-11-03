@@ -1,0 +1,29 @@
+// introspection.proto
+syntax = "proto3";
+
+package grpc.dynamic;
+
+import "google/protobuf/empty.proto";
+
+// Thông tin về một method
+message MethodInfo {
+    string name = 1;                   // Tên method (VD: "get_user_by_id")
+    string description = 2;            // Mô tả (optional)
+}
+
+// Thông tin về một service
+message ServiceInfo {
+    string name = 1;                   // Tên service (VD: "UserService")
+    repeated MethodInfo methods = 2;   // Danh sách method
+}
+
+// Response chứa tất cả service
+message AvailableServicesResponse {
+    repeated ServiceInfo services = 1;
+}
+
+// Service introspection
+service ServiceIntrospection {
+    rpc GetAvailableServices (google.protobuf.Empty) 
+        returns (AvailableServicesResponse);
+}

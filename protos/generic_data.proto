@@ -1,0 +1,132 @@
+// generic_data.proto
+syntax = "proto3";
+
+package grpc.dynamic;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============= CHUẨN HÓA REQUEST =============
+
+message GenericRequest {
+    // Routing information
+    string service_name = 1;              // VD: "UserService"
+    string method_name = 2;               // VD: "get_user_by_id"
+    
+    // Request metadata
+    RequestMetadata metadata = 3;
+    
+    // Payload data (chọn 1 trong các loại)
+    oneof payload {
+        google.protobuf.Struct json_data = 4;      // JSON-like data
+        bytes binary_data = 5;                      // File, image, binary
+        string text_data = 6;                       // Plain text
+        google.protobuf.Any proto_data = 7;        // Protobuf message
+    }
+    
+    // Multi-part data (cho upload nhiều file)
+    repeated DataPart parts = 8;
+}
+
+message RequestMetadata {
+    string request_id = 1;                         // Unique request ID
+    google.protobuf.Timestamp timestamp = 2;       // Request time
+    map<string, string> headers = 3;               // Custom headers (auth, correlation-id, etc.)
+    string client_id = 4;                          // Client identifier
+    string trace_id = 5;                           // Distributed tracing
+    int32 timeout_ms = 6;                          // Request timeout
+}
+
+message DataPart {
+    string name = 1;                               // Field name (VD: "avatar", "document")
+    string content_type = 2;                       // MIME type (VD: "image/jpeg", "application/pdf")
+    oneof data {
+        bytes binary = 3;                          // Binary content
+        google.protobuf.Struct json = 4;          // JSON content
+        string text = 5;                           // Text content
+    }
+    map<string, string> metadata = 6;             // Additional metadata (filename, size, etc.)
+}
+
+// ============= CHUẨN HÓA RESPONSE =============
+
+message GenericResponse {
+    // Status information
+    ResponseStatus status = 1;
+    
+    // Response metadata
+    ResponseMetadata metadata = 2;
+    
+    // Payload data (chọn 1 trong các loại)
+    oneof payload {
+        google.protobuf.Struct json_data = 3;      // JSON-like data
+        bytes binary_data = 4;                      // File, image, binary
+        string text_data = 5;                       // Plain text
+        google.protobuf.Any proto_data = 6;        // Protobuf message
+    }
+    
+    // Multi-part response (cho download nhiều file)
+    repeated DataPart parts = 7;
+    
+    // Pagination (nếu có)
+    PaginationInfo pagination = 8;
+}
+
+message ResponseStatus {
+    enum Code {
+        SUCCESS = 0;
+        PARTIAL_SUCCESS = 1;
+        ERROR = 2;
+        VALIDATION_ERROR = 3;
+        NOT_FOUND = 4;
+        UNAUTHORIZED = 5;
+        FORBIDDEN = 6;
+        TIMEOUT = 7;
+        INTERNAL_ERROR = 8;
+    }
+    
+    Code code = 1;
+    string message = 2;                            // Human-readable message
+    repeated ErrorDetail errors = 3;               // Detailed errors (for validation)
+}
+
+message ErrorDetail {
+    string field = 1;                              // Field name that caused error
+    string code = 2;                               // Error code (VD: "REQUIRED", "INVALID_FORMAT")
+    string message = 3;                            // Error description
+    map<string, string> metadata = 4;             // Additional context
+}
+
+message ResponseMetadata {
+    string request_id = 1;                         // Echo request ID
+    google.protobuf.Timestamp timestamp = 2;       // Response time
+    int64 processing_time_ms = 3;                  // Server processing time
+    string server_version = 4;                     // API version
+    map<string, string> headers = 5;               // Custom headers
+}
+
+message PaginationInfo {
+    int32 page = 1;                                // Current page (1-based)
+    int32 page_size = 2;                           // Items per page
+    int64 total_items = 3;                         // Total items count
+    int32 total_pages = 4;                         // Total pages
+    bool has_next = 5;                             // Has next page
+    bool has_previous = 6;                         // Has previous page
+}
+
+// ============= DISPATCHER SERVICE =============
+
+service DispatcherService {
+    // Unary call (request-response)
+    rpc Dispatch (GenericRequest) returns (GenericResponse);
+    
+    // Server streaming (VD: download file chunk by chunk)
+    rpc DispatchServerStream (GenericRequest) returns (stream GenericResponse);
+    
+    // Client streaming (VD: upload file chunk by chunk)
+    rpc DispatchClientStream (stream GenericRequest) returns (GenericResponse);
+    
+    // Bidirectional streaming (VD: real-time chat)
+    rpc DispatchBidiStream (stream GenericRequest) returns (stream GenericResponse);
+}
